@@ -1,26 +1,43 @@
-# Phased Implementation Plan
+# Phased Development Plan — EventFlow
 
-## Phase 1: Repository, Environment & Documentation
-- Initialize fresh Git repository on `main` branch.
-- Configure `.gitignore`, `server/.env`, `server/.env.example`, `client/.env`, `client/.env.example`.
-- Author `AGENTS.md`, `docs/PRD.md`, and `docs/PHASES.md`.
+## Phase 1: Environment, Project Structure & Documentation
+- Configure root `.gitignore`, `server/.env`, `server/.env.example`, `client/.env`, `client/.env.example`.
+- Write `AGENTS.md`, `docs/PRD.md`, and `docs/PHASES.md`.
+- Clean server/client scripts and prepare directory structure.
 
-## Phase 2: Backend Foundation & Authentication (TDD)
-- Install Express, Mongoose, JWT, bcryptjs, Helmet, CORS, Compression, Rate Limit, QRCode, Jest/Supertest.
-- Setup real MongoDB connection & modular Express app (`app.js` / `server.js`).
-- **TDD Cycle**: Write Auth tests (register, duplicate email, login, wrong password, JWT protection, admin guard) -> Implement User model, auth middleware, auth service/controller -> Refactor.
+## Phase 2: Database Layer & Core Backend Utilities
+- Configure MongoDB connection (`server/src/config/db.js`) and centralized environment loader (`server/src/config/env.js`).
+- Build Mongoose models with indexes and invariants:
+  - `User` (`name`, `email`, `password`, `role`)
+  - `Event` (`eventCode`, `name`, `description`, `venue`, `category`, `dateTime`, `ticketPrice`, `vipPrice`, `totalSeats`, `seatsAvailable`, `seatLayout`, `createdBy`)
+  - `Booking` (`bookingCode`, `user`, `event`, `tickets`, `seatIds`, `totalPrice`, `status`, `qrToken`, `qrDataUrl`, `checkedIn`, `checkedInAt`, `cancelledAt`)
+  - `Waitlist` (`event`, `user`, `tickets`, `status`, `promotedBooking`, `promotedAt`)
+- Implement error handler, custom `AppError`, and HMAC-SHA256 QR generator/verifier utility (`server/src/utils/qr.js`).
 
-## Phase 3: Events, Search, Seat Map & Add-Seats (TDD)
-- **TDD Cycle**: Write Event & Seat Map tests (Admin-only create/update/delete, unique `eventCode`, upcoming filter, multi-criteria search, `add-seats` capacity + seat layout expansion) -> Implement Event model, seat layout utility, event service/controller -> Refactor.
+## Phase 3: Backend Services, Controllers, Routes & Seeder
+- Implement `authMiddleware` (`protect`, `requireAdmin`).
+- Implement layered services & controllers:
+  - **Auth**: Register (with optional `adminCode`), Login, Current user profile.
+  - **Events**: Create, List Upcoming, Search/Filter, Get by ID (with seat map), Update, Delete, Add Seats (+ waitlist auto-promotion).
+  - **Bookings**: Atomic seat reservation (explicit `seatIds` or smart auto-assign), My Bookings, Cancel Booking (owner + pre-event + seat restoration + waitlist auto-promotion).
+  - **Waitlist**: Join waitlist, My Waitlist with live FIFO position, Leave waitlist, Admin event waitlist view, FIFO Auto-Promotion Engine.
+  - **Tickets & Admin**: QR check-in verification (`POST /api/tickets/verify`), Admin KPI overview (`GET /api/admin/overview`), Event attendee roster (`GET /api/admin/events/:id/bookings`).
+- Build realistic database seeder (`server/src/seeds/seed.js`) with Admin account, Demo User account, and 6 rich upcoming events across Concert, Conference, Sports, and Theatre categories (including a near-sold-out and a sold-out event for immediate waitlist testing).
 
-## Phase 4: Bookings, Concurrency Safety, QR Tickets, Scanner & Waitlist (TDD)
-- **TDD Cycle**: Write Booking, Cancellation, QR Verify/Check-In, Waitlist join/FIFO auto-promotion, and Admin Stats tests -> Implement Booking & Waitlist models, QR HMAC signer, atomic booking & cancellation services, waitlist promotion engine, scanner & admin controllers -> Refactor.
+## Phase 4: Frontend Stack Setup (Tailwind CSS v4, Router, Icons, QR)
+- Install `react-router-dom`, `lucide-react`, `axios`, `qrcode.react`, `html5-qrcode`, `tailwindcss`, `@tailwindcss/vite`.
+- Configure Vite Tailwind plugin and `@api` Axios instance with JWT interceptor and automatic 401 handling.
+- Implement `AuthContext` and `ToastContext` for fast global state and instant user feedback.
 
-## Phase 5: Frontend SPA (React 19 + Tailwind CSS + Vite)
-- Setup Tailwind CSS v4, Lucide icons, React Router, API client with JWT interceptor.
-- Build Auth views (with Demo User & Demo Admin quick login), Events Dashboard with live search/filters, Interactive Seating Visualizer modal/page, Booking & Waitlist pages with QR E-Ticket download/print, and Admin Console + Live QR Scanner.
+## Phase 5: Frontend SPA Pages & Rich Interactive Modules
+- **Navbar & Layout**: Responsive navigation with role-aware links (Events, My Bookings, Waitlist, Admin Console, QR Scanner) and user badge.
+- **Auth Pages**: Login & Register with role selector / Admin Invite Code toggle + 1-click Demo User & Demo Admin fill buttons.
+- **Events Dashboard**: Hero banner, debounced search bar, category/venue/price/date filters, occupancy progress bars, Sold Out / Filling Fast badges, and responsive event cards.
+- **Event Detail & Interactive Seating Visualizer**: Stage/screen header, color-coded VIP & Standard seat rows, click-to-select seats, auto-pick fallback, live price summary, and seamless **Join Waitlist** panel when sold out or short on seats.
+- **My Bookings & QR E-Ticket Modal**: Booking history cards, status badges (`Confirmed`, `Checked In`, `Cancelled`), interactive QR pass modal with PNG download & Print Ticket, and pre-event cancellation flow.
+- **My Waitlist Page**: Live queue position tracker, requested ticket count, promoted ticket deep-links, and leave-waitlist button.
+- **Admin Console & QR Scanner**: KPI cards, event create/edit modal, `+Add Seats` modal, delete confirmation, attendee roster modal with CSV export, waitlist inspector, and multi-mode QR Scanner (Webcam, Image Upload, Manual Code).
 
-## Phase 6: Seeding, Test Reporting & Final Polish
-- Create idempotent database seeder (`npm run seed`) with realistic events, demo admin, and demo user.
-- Run full backend test suite + coverage report -> document in `docs/TEST_REPORT.md` and `README.md` (with mandatory `"My AI Usage"` section).
-- Verify frontend lint & production build and end-to-end API smoke test against running MongoDB.
+## Phase 6: Final Documentation & End-to-End Verification
+- Author comprehensive `README.md` with setup instructions, architecture overview, API reference, and mandatory **"My AI Usage"** section.
+- Seed MongoDB, boot backend server, run end-to-end API smoke checks across Auth, Events, Seating, Bookings, Waitlist Auto-Promotion, and QR Check-in, and verify `client` production build & lint cleanly.
